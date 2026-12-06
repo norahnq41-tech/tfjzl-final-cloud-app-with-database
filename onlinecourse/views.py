@@ -112,7 +112,7 @@ def submit(request, course_id):
     submission.choices.set(choices)
     submission_id = submission.id
     return HttpResponseRedirect(
-        reverse(viewname='onlinecourse:exam_result', args=(course_id, submission_id,))
+        reverse(viewname='onlinecourse:show_exam_result', args=(course_id, submission_id,))
     )
 
 
@@ -133,19 +133,20 @@ def show_exam_result(request, course_id, submission_id):
     course = get_object_or_404(Course, pk=course_id)
     submission = get_object_or_404(Submission, pk=submission_id)
     choices = submission.choices.all()
+    selected_ids = [choice.id for choice in choices]
 
     total_score = 0
     possible_score = 0
     for question in course.question_set.all():
         possible_score += question.grade
-        correct_choices = set(question.choice_set.filter(is_correct=True))
-        selected_choices = set(choices.filter(question=question))
-        if correct_choices == selected_choices:
+        wrong_selected = question.choice_set.filter(is_correct=False, id__in=selected_ids).exists()
+        if question.is_get_score(selected_ids) and not wrong_selected:
             total_score += question.grade
 
     grade = int(total_score / possible_score * 100) if possible_score > 0 else 0
 
     context['course'] = course
     context['grade'] = grade
+    context['selected_ids'] = selected_ids
     context['choices'] = choices
     return render(request, 'onlinecourse/exam_result_bootstrap.html', context)
